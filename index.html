@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Evaluación de la Competencia Digital Docente · Carlos Bravo Reyes · Observatorio de Tecnología e Innovación Educativa</title>
+  <meta name="description" content="App HTML5 (mobile-first) para autoevaluar la competencia digital docente basada en el marco DigCompEdu. Guarda en localStorage y exporta resultados a JSON/CSV. Modo día/noche."/>
+  <meta name="theme-color" content="#0ea5e9"/>
+  <link rel="icon" href="favicon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <style>
+    :root {
+      --bg: #0b1020;           /* noche */
+      --card: #141a2e;
+      --text: #f6f7fb;
+      --muted: #cbd5e1;
+      --primary: #38bdf8;      /* cian */
+      --accent: #f59e0b;       /* amber */
+      --ok: #22c55e;
+      --warn: #f97316;
+      --danger: #ef4444;
+      --border: #2a3557;
+      --shadow: 0 10px 30px rgba(0,0,0,.25);
+    }
+    .day {
+      --bg: #f7fafc;           /* día */
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #0ea5e9;
+      --accent: #b45309;
+      --ok: #16a34a;
+      --warn: #ea580c;
+      --danger: #dc2626;
+      --border: #e2e8f0;
+      --shadow: 0 8px 24px rgba(2, 6, 23, .08);
+    }
+    * { box-sizing: border-box }
+    html, body { height: 100% }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, Ubuntu, Cantarell, Helvetica Neue, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: linear-gradient(180deg, rgba(2,6,23,.9) 0%, rgba(2,6,23,.6) 100%);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .day header { background: linear-gradient(180deg, rgba(255,255,255,.9) 0%, rgba(255,255,255,.7) 100%) }
+    .wrap { max-width: 980px; margin-inline: auto; padding: 1rem; }
+    .title { display:flex; gap:.75rem; align-items:center; flex-wrap:wrap }
+    .badge { font-size: .8rem; padding:.25rem .5rem; border:1px solid var(--border); border-radius:999px; color:var(--muted) }
+    .mode { margin-left:auto; display:flex; gap:.5rem; align-items:center }
+    .btn { appearance:none; border:none; background:var(--primary); color:white; padding:.7rem 1rem; border-radius:14px; box-shadow: var(--shadow); font-weight:700; cursor:pointer }
+    .btn.secondary { background:transparent; color:var(--text); border:1px solid var(--border); box-shadow:none }
+    .btn.ghost { background:transparent; color:var(--primary); border:1px dashed var(--primary); box-shadow:none }
+    .btn:disabled { opacity:.6; cursor:not-allowed }
+    main { padding-bottom: 80px }
+
+    .card { background: var(--card); border:1px solid var(--border); border-radius: 18px; padding: 1rem; box-shadow: var(--shadow) }
+    .grid { display:grid; gap:1rem }
+
+    @media (min-width: 720px) {
+      .grid.cols-2 { grid-template-columns: 1fr 1fr }
+    }
+
+    h1 { margin: .2rem 0 .4rem; font-size: clamp(1.2rem, 2.4vw + 1rem, 2rem) }
+    h2 { margin: .2rem 0 .4rem; font-size: clamp(1rem, 1.2vw + .9rem, 1.3rem) }
+    h3 { margin: .2rem 0 .4rem; font-size: 1rem; color: var(--muted) }
+
+    .area { border-left: 4px solid var(--primary); padding-left:.75rem; margin-top:.5rem }
+    .competencia { border:1px dashed var(--border); border-radius:14px; padding:.75rem; margin:.5rem 0 }
+    .desc { color:var(--muted); font-size:.95rem }
+
+    .likert { display:flex; gap:.5rem; flex-wrap:wrap; margin-top:.5rem }
+    .pill { position:relative; display:inline-flex; align-items:center; gap:.4rem; padding:.55rem .7rem; border-radius:999px; border:1px solid var(--border); cursor:pointer; user-select:none }
+    .pill input { position:absolute; inset:0; opacity:0; }
+    .pill[data-checked="true"] { background: rgba(56,189,248,.15); border-color: var(--primary); }
+
+    .footer { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top:1px solid var(--border); padding:.6rem; }
+    .footer .wrap { display:flex; gap:.5rem; align-items:center; justify-content: space-between; flex-wrap:wrap }
+
+    .kpi { display:flex; gap:1rem; flex-wrap:wrap }
+    .kpi .chip { background: rgba(56,189,248,.12); border:1px solid var(--border); color:var(--text); padding:.45rem .7rem; border-radius: 999px; font-weight:700 }
+
+    progress { width: 100%; height: 10px; accent-color: var(--primary) }
+    .small { font-size: .85rem; color: var(--muted) }
+
+    .table { width:100%; border-collapse: collapse; font-size:.95rem }
+    .table th, .table td { padding:.55rem .6rem; border-bottom:1px solid var(--border) }
+    .table th { text-align:left; color:var(--muted); font-weight:600 }
+
+    .credits { color: var(--muted); font-size:.9rem }
+    .credits strong { color: var(--text) }
+    .tag { font-size:.8rem; padding:.15rem .5rem; border-radius:6px; border:1px solid var(--border); color:var(--muted) }
+    .tooltip { text-decoration: underline dotted; cursor: help }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap title">
+      <div style="display:flex; align-items:center; gap:.6rem">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M4 7a3 3 0 0 1 3-3h4v16H7a3 3 0 0 1-3-3V7Z" fill="currentColor" opacity=".2"/>
+          <path d="M9 4h7a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H9V4Z" fill="currentColor"/>
+        </svg>
+        <div>
+          <h1>Evaluación de la Competencia Digital Docente</h1>
+          <h3>Basada en el marco DigCompEdu • Mobile‑first • Modo día/noche • Exportación JSON/CSV</h3>
+        </div>
+      </div>
+      <div class="mode">
+        <span class="badge" id="estadoTema">Modo Noche</span>
+        <button class="btn secondary" id="toggleTema" aria-label="Cambiar entre modo día y noche">🌙/☀️</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap grid">
+    <section class="card" id="intro">
+      <h2>Instrucciones</h2>
+      <p class="desc">Valora tu nivel en cada subcompetencia (0–4). La app calcula promedios por área y un índice global. Los datos se guardan automáticamente en tu dispositivo (<span class="tag">localStorage</span>). Puedes exportar los resultados.</p>
+      <div class="grid cols-2">
+        <div class="card" style="background:transparent; box-shadow:none">
+          <h3>Escala (0–4)</h3>
+          <table class="table">
+            <tbody>
+              <tr><td><strong>0</strong></td><td>No evidencia</td></tr>
+              <tr><td><strong>1</strong></td><td>Inicial</td></tr>
+              <tr><td><strong>2</strong></td><td>Básico</td></tr>
+              <tr><td><strong>3</strong></td><td>Avanzado</td></tr>
+              <tr><td><strong>4</strong></td><td>Experto</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card" style="background:transparent; box-shadow:none">
+          <h3>Niveles globales</h3>
+          <table class="table small">
+            <tbody>
+              <tr><td>0.0–0.9</td><td>Explorador</td></tr>
+              <tr><td>1.0–1.9</td><td>Integrador inicial</td></tr>
+              <tr><td>2.0–2.9</td><td>Practicante</td></tr>
+              <tr><td>3.0–3.6</td><td>Avanzado</td></tr>
+              <tr><td>3.7–4.0</td><td>Líder/Experto</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="perfil">
+      <h2>Perfil</h2>
+      <div class="grid cols-2">
+        <label>Nombre y Apellidos<input id="nombre" type="text" placeholder="" style="width:100%; padding:.7rem; border-radius:12px; border:1px solid var(--border); background:transparent; color:var(--text)"></label>
+        <label>Institución<input id="institucion" type="text" placeholder="" style="width:100%; padding:.7rem; border-radius:12px; border:1px solid var(--border); background:transparent; color:var(--text)"></label>
+      </div>
+    </section>
+
+    <section id="areas" class="grid"></section>
+
+    <section class="card" id="resumen">
+      <h2>Resumen y resultados</h2>
+      <div class="kpi" id="chips"></div>
+      <div style="margin:.75rem 0">
+        <progress id="prog" value="0" max="4"></progress>
+        <div class="small">Índice global: <strong id="global">0.00</strong> / 4 • Nivel: <strong id="nivel">Explorador</strong></div>
+      </div>
+      <div class="grid cols-2">
+        <div class="card" style="background:transparent; box-shadow:none">
+          <h3>Promedios por área</h3>
+          <table class="table" id="tablaAreas"></table>
+        </div>
+        <div class="card" style="background:transparent; box-shadow:none">
+          <h3>Acciones</h3>
+          <div style="display:flex; gap:.5rem; flex-wrap:wrap">
+            <button class="btn" id="exportJSON">Exportar JSON</button>
+            <button class="btn" id="exportCSV">Exportar CSV</button>
+            <button class="btn ghost" id="limpiar">Limpiar datos</button>
+          </div>
+          <p class="small" style="margin-top:.6rem">Tip: súbelo a <span class="tooltip" title="Crea un repositorio y coloca este index.html en la raíz">GitHub</span> como <code>index.html</code> para compartir la app.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="creditos">
+      <h2>Créditos</h2>
+      <p class="credits"><strong>Autor:</strong> Carlos Bravo Reyes · <strong>Observatorio de Tecnología e Innovación Educativa</strong><br> Licencia: CC BY‑NC‑SA 4.0 • App HTML5 móvil con almacenamiento local. Diseño con alto contraste y modo día/noche.</p>
+    </section>
+  </main>
+
+  <div class="footer">
+    <div class="wrap" style="gap:.6rem">
+      <div class="small">© <span id="year"></span> Carlos Bravo Reyes · Observatorio de Tecnología e Innovación Educativa</div>
+      <div class="kpi">
+        <span class="chip" id="compCount">0 competencias valoradas</span>
+        <span class="chip" id="filledPct">0% completado</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  const $ = (sel, el=document) => el.querySelector(sel);
+  const $$ = (sel, el=document) => Array.from(el.querySelectorAll(sel));
+
+  // ----- Datos del marco (áreas y subcompetencias) -----
+  // Descripciones basadas en una síntesis del marco DigCompEdu.
+  const MARCO = [
+    { codigo:"1", nombre:"Compromiso profesional", color:"#38bdf8", items:[
+      { id:"1.1", titulo:"Comunicación organizativa", desc:"Usar tecnologías digitales para mejorar la comunicación con estudiantes, familias y terceros y colaborar en estrategias de comunicación." },
+      { id:"1.2", titulo:"Colaboración profesional", desc:"Colaborar con otros docentes para compartir conocimientos e innovar prácticas pedagógicas con tecnologías digitales." },
+      { id:"1.3", titulo:"Práctica reflexiva", desc:"Reflexionar, individual y colectivamente, sobre la práctica pedagógica digital y mejorarla de forma activa." },
+      { id:"1.4", titulo:"Desarrollo profesional continuo", desc:"Utilizar fuentes y recursos digitales para la superación permanente." },
+    ]},
+    { codigo:"2", nombre:"Contenidos digitales", color:"#34d399", items:[
+      { id:"2.1", titulo:"Selección de recursos", desc:"Localizar, evaluar y seleccionar recursos digitales considerando objetivos, contexto, enfoque y grupo de estudiantes." },
+      { id:"2.2", titulo:"Creación/modificación", desc:"Modificar/adaptar recursos abiertos y crear nuevos recursos educativos digitales alineados con objetivos y contexto." },
+      { id:"2.3", titulo:"Protección y gestión", desc:"Organizar, compartir y proteger contenidos digitales; respetar privacidad, PI y licencias (OER)." },
+    ]},
+    { codigo:"3", nombre:"Enseñanza y aprendizaje", color:"#f59e0b", items:[
+      { id:"3.1", titulo:"Enseñanza", desc:"Planificar y operar dispositivos/recursos digitales para mejorar la eficacia e innovar métodos pedagógicos." },
+      { id:"3.2", titulo:"Orientación y apoyo", desc:"Usar tecnologías para mejorar la interacción y brindar orientación oportuna y pertinente." },
+      { id:"3.3", titulo:"Aprendizaje colaborativo", desc:"Fomentar y mejorar la colaboración entre estudiantes mediante tecnologías digitales." },
+      { id:"3.4", titulo:"Aprendizaje autorregulado", desc:"Favorecer que los estudiantes planifiquen, monitoreen y reflexionen sobre su aprendizaje con apoyo digital." },
+    ]},
+    { codigo:"4", nombre:"Evaluación y retroalimentación", color:"#a78bfa", items:[
+      { id:"4.1", titulo:"Estrategias de evaluación", desc:"Usar tecnologías digitales en evaluación formativa y sumativa, diversificando formatos y enfoques." },
+      { id:"4.2", titulo:"Analíticas de aprendizaje", desc:"Generar/seleccionar e interpretar datos sobre actividad y progreso para ajustar enseñanza y aprendizaje." },
+      { id:"4.3", titulo:"Retroalimentación y decisiones", desc:"Proporcionar retroalimentación oportuna y adaptar estrategias con base en datos; empoderar a estudiantes/familias." },
+    ]},
+    { codigo:"5", nombre:"Empoderamiento del estudiante", color:"#f472b6", items:[
+      { id:"5.1", titulo:"Accesibilidad e inclusión", desc:"Asegurar accesibilidad y atender expectativas, habilidades y limitaciones en el uso de tecnologías." },
+      { id:"5.2", titulo:"Personalización", desc:"Atender necesidades diversas, habilitando ritmos y trayectorias de aprendizaje individuales." },
+      { id:"5.3", titulo:"Compromiso activo", desc:"Promover participación activa y creativa, pensamiento complejo y conexión con ámbitos reales mediante tecnologías." },
+    ]},
+    { codigo:"6", nombre:"Competencia digital del estudiante", color:"#22c55e", items:[
+      { id:"6.1", titulo:"Información y alfabetización mediática", desc:"Diseñar actividades para localizar, organizar y evaluar críticamente información digital." },
+      { id:"6.2", titulo:"Comunicación y colaboración", desc:"Integrar tareas que usen tecnologías para comunicación, colaboración y participación cívica responsable." },
+      { id:"6.3", titulo:"Creación de contenidos", desc:"Promover expresión y creación digital en diversos formatos, respetando derechos de autor y atribución." },
+      { id:"6.4", titulo:"Uso responsable", desc:"Resguardar bienestar y capacitar en uso seguro y responsable de tecnologías." },
+      { id:"6.5", titulo:"Resolución de problemas digitales", desc:"Plantear situaciones para identificar y resolver problemas técnicos y transferir saberes a nuevos contextos." },
+    ]},
+  ];
+
+  // ----- Render dinámico -----
+  const areasEl = $('#areas');
+  function renderAreas(){
+    areasEl.innerHTML = '';
+    MARCO.forEach(area => {
+      const sec = document.createElement('section');
+      sec.className = 'card area';
+      sec.style.borderLeftColor = area.color;
+      sec.innerHTML = `<h2>${area.codigo}. ${area.nombre}</h2>`;
+
+      area.items.forEach(item => {
+        const comp = document.createElement('div');
+        comp.className = 'competencia';
+        const value = getValor(item.id);
+        comp.innerHTML = `
+          <div style="display:flex; justify-content:space-between; gap:.6rem; align-items:flex-start; flex-wrap:wrap">
+            <div>
+              <strong>${item.id} · ${item.titulo}</strong>
+              <div class="desc">${item.desc}</div>
+            </div>
+            <div class="small tag">${value ?? '—'}</div>
+          </div>
+          <div class="likert" role="group" aria-label="Escala Likert para ${item.titulo}">
+            ${[0,1,2,3,4].map(v => `
+              <label class="pill" data-id="${item.id}" data-val="${v}" data-checked="${value===v}">
+                <input type="radio" name="comp-${item.id}" ${value===v?'checked':''} />
+                <span>${v}</span>
+                <span class="small">${['No evidencia','Inicial','Básico','Avanzado','Experto'][v]}</span>
+              </label>
+            `).join('')}
+          </div>
+        `;
+        sec.appendChild(comp);
+      });
+
+      areasEl.appendChild(sec);
+    });
+  }
+
+  // ----- Estado & almacenamiento -----
+  const KEY = 'digcompedu_eval_v1';
+  function loadState(){
+    try { return JSON.parse(localStorage.getItem(KEY)) || { perfil:{}, valores:{} } } catch { return { perfil:{}, valores:{} } }
+  }
+  function saveState(){ localStorage.setItem(KEY, JSON.stringify(state)); }
+
+  let state = loadState();
+
+  function setValor(id, val){ state.valores[id] = val; saveState(); repaint(); }
+  function getValor(id){ return state.valores?.[id] ?? null }
+
+  function repaint(){
+    // actualizar chips y tabla
+    const tot = MARCO.reduce((acc,a)=>acc + a.items.length, 0);
+    const filled = Object.keys(state.valores).length;
+    document.getElementById('compCount').textContent = `${filled} de ${tot} competencias valoradas`;
+    document.getElementById('filledPct').textContent = Math.round((filled/tot)*100) + "% completado";
+
+    // promedios por área
+    const proms = MARCO.map(a => {
+      const vals = a.items.map(i => getValor(i.id)).filter(v=>v!==null);
+      const avg = vals.length ? vals.reduce((x,y)=>x+y,0)/vals.length : 0;
+      return {codigo:a.codigo, nombre:a.nombre, color:a.color, avg: Number(avg.toFixed(2))};
+    });
+
+    // índice global
+    const allVals = Object.values(state.valores).filter(v=>v!==null);
+    const global = allVals.length ? (allVals.reduce((x,y)=>x+y,0)/allVals.length) : 0;
+    document.getElementById('global').textContent = global.toFixed(2);
+    document.getElementById('prog').value = global;
+    document.getElementById('nivel').textContent = nivelGlobal(global);
+
+    // chips
+    const chips = proms.map(p=>`<span class="chip" style="border-color:${p.color}"><strong>${p.codigo}</strong> ${p.nombre}: ${p.avg.toFixed(2)}</span>`).join('');
+    document.getElementById('chips').innerHTML = chips;
+
+    // tabla
+    document.getElementById('tablaAreas').innerHTML = `<tr><th>Área</th><th>Promedio</th></tr>` +
+      proms.map(p=>`<tr><td>${p.codigo}. ${p.nombre}</td><td>${p.avg.toFixed(2)}</td></tr>`).join('');
+  }
+
+  function nivelGlobal(x){
+    if (x < 1) return 'Explorador';
+    if (x < 2) return 'Integrador inicial';
+    if (x < 3) return 'Practicante';
+    if (x <= 3.6) return 'Avanzado';
+    return 'Líder/Experto';
+  }
+
+  // ----- Interacciones -----
+  document.addEventListener('click', (e)=>{
+    const pill = e.target.closest('.pill');
+    if (!pill) return;
+    const id = pill.dataset.id; const val = Number(pill.dataset.val);
+    setValor(id, val);
+    // actualizar UI de los radios del grupo
+    const group = pill.parentElement;
+    Array.from(group.querySelectorAll('.pill')).forEach(l => l.dataset.checked = (Number(l.dataset.val)===val));
+  });
+
+  document.getElementById('nombre').addEventListener('input', e=>{ state.perfil.nombre = e.target.value; saveState(); });
+  document.getElementById('institucion').addEventListener('input', e=>{ state.perfil.institucion = e.target.value; saveState(); });
+
+  // exportaciones
+  function descargar(nombre, contenido, mime='application/json'){
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([contenido], {type:mime}));
+    a.download = nombre; a.click();
+  }
+  document.getElementById('exportJSON').addEventListener('click', ()=>{
+    const payload = { timestamp: new Date().toISOString(), perfil: state.perfil, resultados: state.valores };
+    descargar('competencia_digital_docente.json', JSON.stringify(payload, null, 2));
+  });
+  document.getElementById('exportCSV').addEventListener('click', ()=>{
+    const headers = ['id','titulo','area','valor'];
+    const rows = [];
+    MARCO.forEach(a=>a.items.forEach(i=>{
+      rows.push([i.id, i.titulo.replaceAll(',',';'), `${a.codigo} ${a.nombre}`, (getValor(i.id)??'')])
+    }));
+    const csv = [headers.join(','), ...rows.map(r=>r.join(','))].join('\n');
+    descargar('competencia_digital_docente.csv', csv, 'text/csv');
+  });
+
+  document.getElementById('limpiar').addEventListener('click', ()=>{
+    if (!confirm('¿Seguro que deseas borrar todos los datos guardados en este dispositivo?')) return;
+    localStorage.removeItem(KEY); state = loadState();
+    document.getElementById('nombre').value = ''; document.getElementById('institucion').value = '';
+    renderAreas(); repaint();
+  });
+
+  // Modo día/noche
+  function setTema(isDay){
+    document.body.classList.toggle('day', isDay);
+    document.getElementById('estadoTema').textContent = isDay ? 'Modo Día' : 'Modo Noche';
+    localStorage.setItem('theme_day', isDay ? '1' : '0');
+  }
+  document.getElementById('toggleTema').addEventListener('click', ()=> setTema(!document.body.classList.contains('day')));
+
+  // ----- Init -----
+  (function init(){
+    document.getElementById('year').textContent = new Date().getFullYear();
+    renderAreas();
+    document.getElementById('nombre').value = state.perfil?.nombre || '';
+    document.getElementById('institucion').value = state.perfil?.institucion || '';
+    const isDay = localStorage.getItem('theme_day') === '1';
+    setTema(isDay);
+    repaint();
+  })();
+  </script>
+</body>
+</html>
